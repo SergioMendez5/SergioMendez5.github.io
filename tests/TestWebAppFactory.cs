@@ -13,17 +13,23 @@ public class TestWebAppFactory : WebApplicationFactory<Program>
     {
         builder.ConfigureServices(services =>
         {
-            // Verwijder bestaande DbContext registraties
+            // Verwijder ALLES wat met de DbContext te maken heeft
             var teVerwijderen = services
                 .Where(d =>
-                    d.ServiceType == typeof(DbContextOptions<PortfolioDbContext>) ||
-                    d.ServiceType == typeof(DbContextOptions))
+                    d.ServiceType.FullName != null &&
+                    (d.ServiceType.FullName.Contains("PortfolioDbContext") ||
+                     d.ServiceType.FullName.Contains("DbContextOptions") ||
+                     d.ServiceType.FullName.Contains("IDbContextFactory") ||
+                     d.ServiceType.FullName.Contains("SqlServer") ||
+                     (d.ImplementationType != null &&
+                      d.ImplementationType.FullName != null &&
+                      d.ImplementationType.FullName.Contains("SqlServer"))))
                 .ToList();
 
             foreach (var d in teVerwijderen)
                 services.Remove(d);
 
-            // InMemory database per factory-instantie
+            // Registreer InMemory database
             services.AddDbContext<PortfolioDbContext>(options =>
                 options.UseInMemoryDatabase("TestDb_" + Guid.NewGuid()));
         });
@@ -31,12 +37,7 @@ public class TestWebAppFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Development");
     }
 
-    protected override void ConfigureClient(System.Net.Http.HttpClient client)
-    {
-        base.ConfigureClient(client);
-    }
-
-    // Maak rollen aan in de test-database
+    // Maakt rollen aan in de test-database
     public async Task InitialiseRollenAsync()
     {
         using var scope = Services.CreateScope();
