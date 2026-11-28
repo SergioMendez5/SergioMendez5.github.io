@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PortfolioApi.DTOs;
 using PortfolioApi.Services;
@@ -16,12 +17,14 @@ public class ProjectsController : ControllerBase
     }
 
     [HttpGet]
+    [AllowAnonymous]
     public ActionResult<List<ProjectResponseDto>> GetAll()
     {
         return Ok(_service.GetAll());
     }
 
     [HttpGet("{id}")]
+    [AllowAnonymous]
     public ActionResult<ProjectResponseDto> GetById(int id)
     {
         var project = _service.GetById(id);
@@ -30,6 +33,7 @@ public class ProjectsController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = "Editor,Admin")]
     public ActionResult<ProjectResponseDto> Create(ProjectCreateDto dto)
     {
         var project = _service.Create(dto);
@@ -37,6 +41,7 @@ public class ProjectsController : ControllerBase
     }
 
     [HttpPut("{id}")]
+    [Authorize(Roles = "Editor,Admin")]
     public ActionResult<ProjectResponseDto> Update(int id, ProjectUpdateDto dto)
     {
         var project = _service.Update(id, dto);
@@ -45,6 +50,7 @@ public class ProjectsController : ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Roles = "Editor,Admin")]
     public ActionResult Delete(int id)
     {
         var gelukt = _service.Delete(id);

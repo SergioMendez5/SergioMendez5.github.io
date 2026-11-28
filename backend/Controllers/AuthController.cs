@@ -1,0 +1,75 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using PortfolioApi.DTOs;
+using PortfolioApi.Entities;
+
+namespace PortfolioApi.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public class AuthController : ControllerBase
+{
+    private readonly UserManager<ApplicationUser> _userManager;
+    private readonly SignInManager<ApplicationUser> _signInManager;
+
+    public AuthController(
+        UserManager<ApplicationUser> userManager,
+        SignInManager<ApplicationUser> signInManager)
+    {
+        _userManager = userManager;
+        _signInManager = signInManager;
+    }
+
+    [HttpPost("register")]
+    public async Task<ActionResult<AuthResponseDto>> Register(RegisterDto dto)
+    {
+        var gebruiker = new ApplicationUser
+        {
+            UserName = dto.Email,
+            Email = dto.Email
+        };
+
+        var resultaat = await _userManager.CreateAsync(gebruiker, dto.Wachtwoord);
+
+        if (!resultaat.Succeeded)
+        {
+            return BadRequest(new AuthResponseDto(
+                string.Join("; ", resultaat.Errors.Select(e => e.Description)),
+                false));
+        }
+
+        // Nieuwe gebruikers krijgen altijd de rol Gast
+        await _userManager.AddToRoleAsync(gebruiker, "Gast");
+
+        return Ok(new AuthResponseDto("Registratie geslaagd. Je hebt de rol Gast.", true));
+    }
+
+    [HttpPost("login")]
+    public async Task<ActionResult<AuthResponseDto>> Login(LoginDto dto)
+    {
+        var gebruiker = await _userManager.FindByEmailAsync(dto.Email);
+        if (gebruiker is null)
+        {
+            return Unauthorized(new AuthResponseDto("Onbekende combinatie van e-mail en wachtwoord.", false));
+        }
+
+        var resultaat = await _signInManager.CheckPasswordSignInAsync(gebruiker, dto.Wachtwoord, false);
+
+        if (!resultaat.Succeeded)
+        {
+            return Unauthorized(new AuthResponseDto("Onbekende combinatie van e-mail en wachtwoord.", false));
+        }
+
+        // Authenticatiecookie zetten
+        await _signInManager.SignInAsync(gebruiker, isPersistent: false);
+
+        return Ok(new AuthResponseDto("Login geslaagd.", true));
+    }
+
+    [HttpPost("logout")]
+    public async Task<ActionResult<AuthResponseDto>> Logout()
+    {
+        await _signInManager.SignOutAsync();
+        return Ok(new AuthResponseDto("Uitgelogd.", true));
+    }
+}
