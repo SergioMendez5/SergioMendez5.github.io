@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using PortfolioApi.Data;
 
@@ -13,30 +13,39 @@ public class TestWebAppFactory : WebApplicationFactory<Program>
     {
         builder.ConfigureServices(services =>
         {
-            // Verwijder ALLE DbContext en database provider registraties
+            // Verwijder bestaande DbContext registraties
             var teVerwijderen = services
                 .Where(d =>
                     d.ServiceType == typeof(DbContextOptions<PortfolioDbContext>) ||
-                    d.ServiceType == typeof(DbContextOptions) ||
-                    d.ServiceType == typeof(PortfolioDbContext) ||
-                    (d.ServiceType.FullName != null && (
-                        d.ServiceType.FullName.Contains("DbContextOptions") ||
-                        d.ServiceType.FullName.Contains("DatabaseProvider") ||
-                        d.ServiceType.FullName.Contains("SqlServer") ||
-                        d.ServiceType.FullName.Contains("InMemory"))))
+                    d.ServiceType == typeof(DbContextOptions))
                 .ToList();
 
             foreach (var d in teVerwijderen)
                 services.Remove(d);
 
-            // Voeg InMemory toe met unieke naam per instantie
+            // InMemory database per factory-instantie
             services.AddDbContext<PortfolioDbContext>(options =>
-            {
-                options.UseInMemoryDatabase("TestDb_" + Guid.NewGuid());
-            });
+                options.UseInMemoryDatabase("TestDb_" + Guid.NewGuid()));
         });
 
         builder.UseEnvironment("Development");
+    }
+
+    protected override void ConfigureClient(System.Net.Http.HttpClient client)
+    {
+        base.ConfigureClient(client);
+    }
+
+    // Maak rollen aan in de test-database
+    public async Task InitialiseRollenAsync()
+    {
+        using var scope = Services.CreateScope();
+        var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+        foreach (var rol in new[] { "Gast", "Editor", "Admin" })
+        {
+            if (!await roleManager.RoleExistsAsync(rol))
+                await roleManager.CreateAsync(new IdentityRole(rol));
+        }
     }
 
     public HttpClient MaakClientMetCookies()

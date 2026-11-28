@@ -13,6 +13,7 @@ public class BlogpostsTests : IClassFixture<TestWebAppFactory>
 
     public BlogpostsTests(TestWebAppFactory factory)
     {
+        factory.InitialiseRollenAsync().GetAwaiter().GetResult();
         _factory = factory;
     }
 

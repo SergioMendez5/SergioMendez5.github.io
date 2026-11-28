@@ -10,6 +10,7 @@ public class DebugTest : IClassFixture<TestWebAppFactory>
 
     public DebugTest(TestWebAppFactory factory)
     {
+        factory.InitialiseRollenAsync().GetAwaiter().GetResult();
         _client = factory.MaakClientMetCookies();
     }
 
