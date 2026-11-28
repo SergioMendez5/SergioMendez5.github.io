@@ -120,7 +120,7 @@ De POST- en PUT-tests lezen na de schrijfactie het item met een afzonderlijke pu
 Release-testrun van 28 november 2026 met de opdracht `dotnet test tests/PortfolioApi.Tests.csproj -c Release --collect "XPlat Code Coverage"`:
 
 ```text
-Passed!  - Failed:     0, Passed:    27, Skipped:     0, Total:    27
+Passed!  - Failed:     0, Passed:    26, Skipped:     0, Total:    26
 ```
 
-Coverlet rapporteerde 240 van 1.278 regels (18,77%) voor de hele assembly. Daarin zitten ook de gegenereerde EF Core-migratie, de modelsnapshot en OpenAPI-code. In dezelfde meting zijn 136 van 144 regels (94,44%) in de controllers en services geraakt. Daarvan zijn 64 van 72 regels van de controllers en 72 van 72 regels van de services geraakt. De HTTP-suite gebruikt InMemory en meet daarom de uitvoering van SQL Server-migraties en het relationele registratiepad niet.
+Coverlet rapporteerde 240 van 1.062 regels (22,59%) voor de hele assembly. Daarin zitten ook de gegenereerde EF Core-migratie en de modelsnapshot. In dezelfde meting zijn 136 van 144 regels (94,44%) in de controllers en services geraakt. Daarvan zijn 64 van 72 regels van de controllers en 72 van 72 regels van de services geraakt. De HTTP-suite gebruikt InMemory en meet daarom de uitvoering van SQL Server-migraties en het relationele registratiepad niet.

@@ -26,9 +26,6 @@ public class BlogpostsTests : IClassFixture<TestWebAppFactory>
 
         using var scope = _factory.Services.CreateScope();
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-        var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
-        if (!await roleManager.RoleExistsAsync("Admin"))
-            await roleManager.CreateAsync(new IdentityRole("Admin"));
         var user = await userManager.FindByEmailAsync(email);
         if (user != null)
             await userManager.AddToRoleAsync(user, "Admin");
