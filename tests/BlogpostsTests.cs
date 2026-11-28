@@ -129,6 +129,10 @@ public class BlogpostsTests : IClassFixture<TestWebAppFactory>
         Assert.NotNull(blogpost);
         Assert.Equal("Mijn eerste blogpost", blogpost.Titel);
         Assert.True(blogpost.Id > 0);
+        Assert.NotNull(response.Headers.Location);
+        using var publiekeClient = NieuweClient();
+        var opgeslagen = await publiekeClient.GetFromJsonAsync<BlogpostResponseDto>(response.Headers.Location);
+        Assert.Equal(blogpost, opgeslagen);
     }
 
     // ── PUT als Admin ─────────────────────────────────────────────
@@ -149,6 +153,9 @@ public class BlogpostsTests : IClassFixture<TestWebAppFactory>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var gewijzigd = await response.Content.ReadFromJsonAsync<BlogpostResponseDto>();
         Assert.Equal("Gewijzigd", gewijzigd!.Titel);
+        using var publiekeClient = NieuweClient();
+        var opgeslagen = await publiekeClient.GetFromJsonAsync<BlogpostResponseDto>($"/api/blogposts/{blogpost.Id}");
+        Assert.Equal(gewijzigd, opgeslagen);
     }
 
     // ── PUT onbekend id ───────────────────────────────────────────
@@ -199,5 +206,18 @@ public class BlogpostsTests : IClassFixture<TestWebAppFactory>
 
         // Assert
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Post_MetOntbrekendeTitel_Geeft400()
+    {
+        // Arrange
+        using var client = await ClientAlsAdmin();
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/blogposts", new { inhoud = "Alleen een beschrijving" });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 }

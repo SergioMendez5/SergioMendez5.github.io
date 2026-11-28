@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using PortfolioApi.Data;
 using PortfolioApi.DTOs;
 using PortfolioApi.Entities;
 
@@ -11,13 +13,16 @@ public class AuthController : ControllerBase
 {
     private readonly UserManager<ApplicationUser> _userManager;
     private readonly SignInManager<ApplicationUser> _signInManager;
+    private readonly PortfolioDbContext _db;
 
     public AuthController(
         UserManager<ApplicationUser> userManager,
-        SignInManager<ApplicationUser> signInManager)
+        SignInManager<ApplicationUser> signInManager,
+        PortfolioDbContext db)
     {
         _userManager = userManager;
         _signInManager = signInManager;
+        _db = db;
     }
 
     [HttpPost("register")]
@@ -29,6 +34,9 @@ public class AuthController : ControllerBase
             Email = dto.Email
         };
 
+        await using var transactie = _db.Database.IsRelational()
+            ? await _db.Database.BeginTransactionAsync()
+            : null;
         var resultaat = await _userManager.CreateAsync(gebruiker, dto.Wachtwoord);
 
         if (!resultaat.Succeeded)
@@ -39,7 +47,17 @@ public class AuthController : ControllerBase
         }
 
         // Nieuwe gebruikers krijgen altijd de rol Gast
-        await _userManager.AddToRoleAsync(gebruiker, "Gast");
+        var rolResultaat = await _userManager.AddToRoleAsync(gebruiker, "Gast");
+        if (!rolResultaat.Succeeded)
+        {
+            if (transactie is null)
+                await _userManager.DeleteAsync(gebruiker);
+
+            return Problem("De standaardrol kon niet worden toegekend.");
+        }
+
+        if (transactie is not null)
+            await transactie.CommitAsync();
 
         return Ok(new AuthResponseDto("Registratie geslaagd. Je hebt de rol Gast.", true));
     }

@@ -9,7 +9,7 @@ public class PortfolioDbContextFactory : IDesignTimeDbContextFactory<PortfolioDb
     {
         var optionsBuilder = new DbContextOptionsBuilder<PortfolioDbContext>();
         optionsBuilder.UseSqlServer(
-            "Server=localhost\\SQLEXPRESS;Database=PortfolioDb;Trusted_Connection=True;TrustServerCertificate=True;");
+            "Server=localhost\\SQLEXPRESS;Database=PortfolioDbV4;Trusted_Connection=True;TrustServerCertificate=True;");
 
         return new PortfolioDbContext(optionsBuilder.Options);
     }

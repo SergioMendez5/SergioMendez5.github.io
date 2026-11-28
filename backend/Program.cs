@@ -59,15 +59,18 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<PortfolioDbContext>();
 
-    // EnsureCreated alleen bij SQL Server, niet bij InMemory (tests)
-    if (!db.Database.ProviderName!.Contains("InMemory"))
-        db.Database.EnsureCreated();
+    if (db.Database.IsSqlServer())
+        await db.Database.MigrateAsync();
 
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
     foreach (var rol in new[] { "Gast", "Editor", "Admin" })
     {
-        if (!await roleManager.RoleExistsAsync(rol))
-            await roleManager.CreateAsync(new IdentityRole(rol));
+        if (await roleManager.RoleExistsAsync(rol))
+            continue;
+
+        var resultaat = await roleManager.CreateAsync(new IdentityRole(rol));
+        if (!resultaat.Succeeded && !await roleManager.RoleExistsAsync(rol))
+            throw new InvalidOperationException($"De Identity-rol {rol} kon niet worden aangemaakt.");
     }
 }
 

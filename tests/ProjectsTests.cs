@@ -129,6 +129,10 @@ public class ProjectsTests : IClassFixture<TestWebAppFactory>
         Assert.NotNull(project);
         Assert.Equal("Portfoliosite", project.Titel);
         Assert.True(project.Id > 0);
+        Assert.NotNull(response.Headers.Location);
+        using var publiekeClient = NieuweClient();
+        var opgeslagen = await publiekeClient.GetFromJsonAsync<ProjectResponseDto>(response.Headers.Location);
+        Assert.Equal(project, opgeslagen);
     }
 
     // ── PUT als Editor ────────────────────────────────────────────
@@ -149,6 +153,9 @@ public class ProjectsTests : IClassFixture<TestWebAppFactory>
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var gewijzigd = await response.Content.ReadFromJsonAsync<ProjectResponseDto>();
         Assert.Equal("Gewijzigd", gewijzigd!.Titel);
+        using var publiekeClient = NieuweClient();
+        var opgeslagen = await publiekeClient.GetFromJsonAsync<ProjectResponseDto>($"/api/projects/{project.Id}");
+        Assert.Equal(gewijzigd, opgeslagen);
     }
 
     // ── PUT onbekend id ───────────────────────────────────────────
@@ -199,5 +206,18 @@ public class ProjectsTests : IClassFixture<TestWebAppFactory>
 
         // Assert
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Post_MetOntbrekendeTitel_Geeft400()
+    {
+        // Arrange
+        using var client = await ClientAlsEditor();
+
+        // Act
+        var response = await client.PostAsJsonAsync("/api/projects", new { inhoud = "Alleen een beschrijving" });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 }

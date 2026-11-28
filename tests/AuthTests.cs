@@ -1,15 +1,20 @@
 using System.Net;
 using System.Net.Http.Json;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
 using PortfolioApi.DTOs;
+using PortfolioApi.Entities;
 
 namespace PortfolioApi.Tests;
 
 public class AuthTests : IClassFixture<TestWebAppFactory>
 {
     private readonly HttpClient _client;
+    private readonly TestWebAppFactory _factory;
 
     public AuthTests(TestWebAppFactory factory)
     {
+        _factory = factory;
         _client = factory.MaakClientMetCookies();
     }
 
@@ -24,6 +29,11 @@ public class AuthTests : IClassFixture<TestWebAppFactory>
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var scope = _factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var gebruiker = await users.FindByEmailAsync(dto.Email);
+        Assert.NotNull(gebruiker);
+        Assert.Equal(new[] { "Gast" }, await users.GetRolesAsync(gebruiker));
     }
 
     [Fact]
@@ -57,12 +67,16 @@ public class AuthTests : IClassFixture<TestWebAppFactory>
     {
         // Arrange
         var email = "logintest@test.nl";
-        await _client.PostAsJsonAsync("/api/auth/register", new RegisterDto(email, "Wachtwoord1"));
+        var registratie = await _client.PostAsJsonAsync("/api/auth/register", new RegisterDto(email, "Wachtwoord1"));
+        Assert.Equal(HttpStatusCode.OK, registratie.StatusCode);
 
         // Act
         var response = await _client.PostAsJsonAsync("/api/auth/login", new LoginDto(email, "Wachtwoord1"));
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains(response.Headers.GetValues("Set-Cookie"), cookie =>
+            cookie.StartsWith(".AspNetCore.Identity.Application=", StringComparison.Ordinal) &&
+            cookie.Contains("httponly", StringComparison.OrdinalIgnoreCase));
     }
 }
