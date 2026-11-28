@@ -3,18 +3,20 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using PortfolioApi.Data;
 
 namespace PortfolioApi.Tests;
 
 public class TestWebAppFactory : WebApplicationFactory<Program>
 {
+    // Vaste naam per factory-instantie zodat alle clients dezelfde database gebruiken
+    private readonly string _dbNaam = "TestDb_" + Guid.NewGuid();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureServices(services =>
         {
-            // Verwijder ALLES wat met SQL Server DbContext te maken heeft
+            // Verwijder ALLES wat met SQL Server of DbContext te maken heeft
             var teVerwijderen = services
                 .Where(d =>
                     d.ServiceType.FullName != null &&
@@ -30,12 +32,9 @@ public class TestWebAppFactory : WebApplicationFactory<Program>
             foreach (var d in teVerwijderen)
                 services.Remove(d);
 
-            // InMemory database
+            // InMemory database met vaste naam voor deze factory
             services.AddDbContext<PortfolioDbContext>(options =>
-                options.UseInMemoryDatabase("TestDb_" + Guid.NewGuid()));
-
-            // Seed rollen bij startup via IHostedService
-            services.AddHostedService<RollenSeedService>();
+                options.UseInMemoryDatabase(_dbNaam));
         });
 
         builder.UseEnvironment("Development");
@@ -49,28 +48,4 @@ public class TestWebAppFactory : WebApplicationFactory<Program>
             HandleCookies = true
         });
     }
-}
-
-// Maakt de rollen aan zodra de applicatie opstart
-public class RollenSeedService : IHostedService
-{
-    private readonly IServiceProvider _services;
-
-    public RollenSeedService(IServiceProvider services)
-    {
-        _services = services;
-    }
-
-    public async Task StartAsync(CancellationToken cancellationToken)
-    {
-        using var scope = _services.CreateScope();
-        var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
-        foreach (var rol in new[] { "Gast", "Editor", "Admin" })
-        {
-            if (!await roleManager.RoleExistsAsync(rol))
-                await roleManager.CreateAsync(new IdentityRole(rol));
-        }
-    }
-
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }
