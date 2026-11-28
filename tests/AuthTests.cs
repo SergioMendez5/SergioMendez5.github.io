@@ -10,7 +10,6 @@ public class AuthTests : IClassFixture<TestWebAppFactory>
 
     public AuthTests(TestWebAppFactory factory)
     {
-        factory.InitialiseRollenAsync().GetAwaiter().GetResult();
         _client = factory.MaakClientMetCookies();
     }
 
