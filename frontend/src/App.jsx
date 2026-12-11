@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { authApi } from './api';
 import { ContentPage } from './ContentPage';
+import { AboutPage, ContactPage, PageHeader } from './PortfolioPages';
 
 export function App() {
   const [session, setSession] = useState({ loading: true, user: null, error: '' });
@@ -32,14 +33,16 @@ export function App() {
   }
 
   return <>
-    <a className="skip" href="#main">Naar inhoud</a>
-    <header className="site-header">
-      <div className="wrap header-inner">
-        <Link className="brand" to="/projects">Sergio Mendez<span>.</span></Link>
-        <nav aria-label="Hoofdnavigatie">
-          <NavLink to="/projects">Projecten</NavLink>
-          <NavLink to="/blogposts">Blog</NavLink>
-        </nav>
+    <a className="skip-link" href="#main">Ga naar inhoud</a>
+    <nav className="site-nav" aria-label="Hoofdnavigatie">
+      <div className="container">
+        <Link className="logo" to="/">Sergio Mendez</Link>
+        <ul>
+          <li><NavLink to="/" end>Wie ben ik</NavLink></li>
+          <li><NavLink to="/projects">Projecten</NavLink></li>
+          <li><NavLink to="/blogposts">Blog</NavLink></li>
+          <li><NavLink to="/contact">Contact</NavLink></li>
+        </ul>
         <div className="account">
           {session.loading ? <span role="status">Sessie laden…</span> : session.user ?
             <><span>{session.user.email} · {session.user.roles.join(', ')}</span>
@@ -47,11 +50,12 @@ export function App() {
             <><NavLink to="/login">Inloggen</NavLink><NavLink to="/register">Registreren</NavLink></>}
         </div>
       </div>
-    </header>
-    <main className="wrap main" id="main">
-      {session.error && <p className="message error" role="alert">{session.error}</p>}
+    </nav>
+    <main className="main" id="main">
+      {session.error && <div className="wrap"><p className="message error" role="alert">{session.error}</p></div>}
       <Routes>
-        <Route path="/" element={<Navigate to="/projects" replace />} />
+        <Route path="/" element={<AboutPage />} />
+        <Route path="/contact" element={<ContactPage />} />
         {['projects', 'blogposts'].map(resource => [
           <Route key={resource} path={'/' + resource} element={<ContentPage resource={resource} canEdit={canEdit} />} />,
           <Route key={resource + '-detail'} path={'/' + resource + '/:id'} element={<ContentPage resource={resource} canEdit={canEdit} />} />,
@@ -60,10 +64,10 @@ export function App() {
           <AuthForm key="login" mode="login" onLogin={user => setSession({ loading: false, user, error: '' })} />} />
         <Route path="/register" element={session.user ? <Navigate to="/projects" replace /> :
           <AuthForm key="register" mode="register" />} />
-        <Route path="*" element={<><h1>Pagina niet gevonden</h1><Link to="/projects">Naar projecten</Link></>} />
+        <Route path="*" element={<><PageHeader title="Pagina niet gevonden" /><div className="wrap"><Link to="/projects">Naar projecten</Link></div></>} />
       </Routes>
     </main>
-    <footer className="wrap footer">Portfolio van Sergio Mendez</footer>
+    <footer><p>© 2026 Sergio Mendez</p></footer>
   </>;
 }
 
@@ -92,14 +96,16 @@ function AuthForm({ mode, onLogin }) {
     }
   }
 
-  return <section className="auth">
-    <h1>{register ? 'Registreren' : 'Inloggen'}</h1>
+  return <>
+    <PageHeader title={register ? 'Registreren' : 'Inloggen'} />
+    <div className="wrap">
     {state.result ? <><p className="message" role="status">{state.result}</p><Link to="/login">Naar inloggen</Link></> :
-      <form className="panel" onSubmit={submit}>
+      <form className="panel auth-form" onSubmit={submit}>
         <label>E-mailadres<input type="email" name="email" autoComplete="email" required /></label>
         <label>Wachtwoord<input type="password" name="wachtwoord" autoComplete={register ? 'new-password' : 'current-password'} required /></label>
         {state.error && <p className="message error" role="alert">{state.error}</p>}
         <button disabled={state.pending}>{state.pending ? 'Bezig…' : register ? 'Account maken' : 'Inloggen'}</button>
       </form>}
-  </section>;
+    </div>
+  </>;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { contentApi } from './api';
+import { PageHeader } from './PortfolioPages';
 
 const collections = {
   projects: {
@@ -74,9 +75,11 @@ function ContentView({ resource, id, canEdit }) {
 
   const title = id ? data?.titel ?? collection.title : collection.title;
   return <>
+    <PageHeader title={title} description={id ? undefined : collection.description} />
+    <div className="wrap">
     {id && <Link className="back" to={'/' + resource}>← {collection.title}</Link>}
     <div className="page-heading">
-      <div><h1>{title}</h1>{!id && <p>{collection.description}</p>}</div>
+      {!id && <h2>{resource === "projects" ? "Alle projecten" : "Alle blogposts"}</h2>}
       {canEdit && data && <div className="actions">
         <button type="button" disabled={pending} onClick={() => { setEditing(!editing); setActionError(''); }}>
           {editing ? 'Formulier sluiten' : id ? 'Wijzigen' : 'Nieuw ' + collection.noun}
@@ -99,21 +102,22 @@ function ContentView({ resource, id, canEdit }) {
         <button className="danger" onClick={remove}>Verwijderen</button>
       </form>
     </dialog>
+    </div>
   </>;
 }
 
 function ItemList({ items, resource, collection }) {
   return items.length === 0 ? <p className="panel" role="status">Er zijn nog geen {resource === 'projects' ? 'projecten' : 'blogposts'}.</p> :
-    <ul className="cards">{items.map(item => <li className="panel" key={item.id}>
-      <p className="meta">{item.categorie ?? dateFormat.format(new Date(item.publicatiedatum))}</p>
-      <h2><Link to={'/' + resource + '/' + item.id}>{item.titel}</Link></h2>
+    <ul className="blokken">{items.map(item => <li className="blok" key={item.id}>
+      <p className="label">{item.categorie ?? dateFormat.format(new Date(item.publicatiedatum))}</p>
+      <h3><Link to={'/' + resource + '/' + item.id}>{item.titel}</Link></h3>
       <p>{(item.beschrijving ?? item.inhoud).slice(0, 170)}</p>
     </li>)}</ul>;
 }
 
 function Detail({ item }) {
   const url = /^https?:\/\//i.test(item.gitHubUrl ?? '') ? item.gitHubUrl : null;
-  return <article className="panel detail">
+  return <article className="blok detail">
     <p className="meta">{[item.categorie, dateFormat.format(new Date(item.datum ?? item.publicatiedatum))].filter(Boolean).join(' · ')}</p>
     <p className="body-copy">{item.beschrijving ?? item.inhoud}</p>
     {url && <a href={url}>Bekijk op GitHub</a>}
@@ -130,7 +134,7 @@ function ItemForm({ collection, item, onSave, pending }) {
     onSave(values);
   }
   return <form className="panel item-form" onSubmit={submit}>
-    <h2>{item ? 'Wijzig ' + collection.noun : 'Nieuw ' + collection.noun}</h2>
+    <h3>{item ? 'Wijzig ' + collection.noun : 'Nieuw ' + collection.noun}</h3>
     {collection.fields.map(([field, label, type]) => <label key={field}>{label}
       {type === 'textarea' ? <textarea name={field} rows="5" defaultValue={item?.[field] ?? ''} required /> :
         <input name={field} type={type ?? 'text'} defaultValue={type === 'date' ? (item?.[field] ?? '').slice(0, 10) : item?.[field] ?? ''} required={field !== 'gitHubUrl'} />}
