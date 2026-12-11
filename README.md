@@ -94,6 +94,41 @@ dotnet test tests/PortfolioApi.Tests.csproj --collect "XPlat Code Coverage"
 
 De HTTP-tests gebruiken `WebApplicationFactory`, de echte Identity-configuratie, een geïsoleerde EF Core InMemory-database en tijdelijke cookiesleutels. Voor de tests hoeft de lokale SQL Server-service niet te draaien. Het bestand `coverage.cobertura.xml` staat na de coverage-run onder `tests/TestResults`.
 
+## React-frontend voor opdracht 5
+
+Installeer een Node.js-versie die Vite 8 ondersteunt (Node.js 22.12 of hoger in de 22-reeks, of een nieuwere ondersteunde versie). Open twee PowerShell-vensters in de hoofdmap. Start SQL Server en gebruik de eerder beschreven roltoekenning voor Editor en Admin.
+
+**Terminal 1 — API en database**
+
+```powershell
+cd backend
+dotnet run
+```
+
+**Terminal 2 — React**
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+Open [React](http://localhost:5173). Vite stuurt `/api` door naar ASP.NET Core op poort 5242. Voor de browser komen de pagina en API-aanroepen van dezelfde origin. De browser beheert de Identity-cookie. React bewaart de gebruiker alleen in het geheugen en vraagt na herladen `GET /api/auth/me` op. De API geeft de naam en rollen uit de aangemelde identiteit terug.
+
+```text
+GET: React-detailpagina → API-module → Vite-proxy → controller → EF Core → SQL Server
+POST: React-formulier → API-module + cookie → Identity → rolcontrole → controller → EF Core → SQL Server
+```
+
+De beheerknoppen volgen de aangemelde rol. De ASP.NET Core-API handhaaft de rolregels bij iedere schrijfactie. Bij deployment moeten HTTPS, Secure/HttpOnly, de SameSite-instelling, de origin van de frontend en CSRF-bescherming voor cookie-geauthenticeerde schrijfacties worden ingericht en samen worden getest. De lokale HTTP-proxy is een ontwikkelconfiguratie.
+
+**Build en tests vanuit de hoofdmap**
+
+```powershell
+npm --prefix frontend run build
+dotnet test tests/PortfolioApi.Tests.csproj
+```
+
 ## Routes en testmatrix
 
 De testnamen staan zonder namespace. Schrijfroutes geven vóór verwerking van de gegevens 401 bij een ontbrekende aanmelding en 403 bij een aangemelde Gast.

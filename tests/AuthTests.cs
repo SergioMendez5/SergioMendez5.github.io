@@ -79,4 +79,25 @@ public class AuthTests : IClassFixture<TestWebAppFactory>
             cookie.StartsWith(".AspNetCore.Identity.Application=", StringComparison.Ordinal) &&
             cookie.Contains("httponly", StringComparison.OrdinalIgnoreCase));
     }
+
+    [Fact]
+    public async Task HuidigeGebruiker_VolgtAanmeldsessie()
+    {
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync("/api/auth/me")).StatusCode);
+
+        var email = "sessie@test.nl";
+        var registration = await _client.PostAsJsonAsync("/api/auth/register", new RegisterDto(email, "Wachtwoord1"));
+        registration.EnsureSuccessStatusCode();
+        var login = await _client.PostAsJsonAsync("/api/auth/login", new LoginDto(email, "Wachtwoord1"));
+        login.EnsureSuccessStatusCode();
+
+        var user = await _client.GetFromJsonAsync<CurrentUserDto>("/api/auth/me");
+        Assert.NotNull(user);
+        Assert.Equal(email, user.Email);
+        Assert.Equal(new[] { "Gast" }, user.Roles);
+
+        var logout = await _client.PostAsync("/api/auth/logout", null);
+        logout.EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.GetAsync("/api/auth/me")).StatusCode);
+    }
 }

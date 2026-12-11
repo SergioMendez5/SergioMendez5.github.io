@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -82,6 +84,18 @@ public class AuthController : ControllerBase
         await _signInManager.SignInAsync(gebruiker, isPersistent: false);
 
         return Ok(new AuthResponseDto("Login geslaagd.", true));
+    }
+
+    [Authorize]
+    [HttpGet("me")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public ActionResult<CurrentUserDto> Me()
+    {
+        if (User.Identity is not ClaimsIdentity identity || identity.Name is not string email)
+            return Unauthorized();
+
+        var roles = User.FindAll(identity.RoleClaimType).Select(claim => claim.Value).ToArray();
+        return Ok(new CurrentUserDto(email, roles));
     }
 
     [HttpPost("logout")]
