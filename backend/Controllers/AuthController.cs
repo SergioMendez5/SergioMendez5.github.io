@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -25,6 +26,13 @@ public class AuthController : ControllerBase
         _userManager = userManager;
         _signInManager = signInManager;
         _db = db;
+    }
+
+    [HttpGet("csrf")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult Csrf([FromServices] IAntiforgery antiforgery)
+    {
+        return Ok(new { requestToken = antiforgery.GetAndStoreTokens(HttpContext).RequestToken });
     }
 
     [HttpPost("register")]

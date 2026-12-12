@@ -12,11 +12,18 @@ export class ApiError extends Error {
 }
 
 async function request(path, { method = 'GET', body, signal } = {}) {
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (method !== 'GET') {
+    const { requestToken } = await request('/auth/csrf', { signal });
+    headers['X-CSRF-TOKEN'] = requestToken;
+  }
+
   let response;
   try {
     response = await fetch('/api' + path, {
       method, signal, credentials: 'same-origin',
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (error) {

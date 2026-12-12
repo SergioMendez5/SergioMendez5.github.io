@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PortfolioApi.Data;
 using PortfolioApi.Entities;
@@ -6,7 +8,23 @@ using PortfolioApi.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+var requireCsrf = builder.Configuration.GetValue("Security:RequireCsrf", !builder.Environment.IsDevelopment());
+var secureCookies = !builder.Environment.IsDevelopment() && !builder.Configuration.GetValue<bool>("Security:AllowHttpCookies");
+var cookiePolicy = secureCookies ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
+
+builder.Services.AddControllersWithViews(options =>
+{
+    if (requireCsrf)
+        options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+});
+
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-CSRF-TOKEN";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = cookiePolicy;
+});
 
 builder.Services.AddDbContext<PortfolioDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -24,6 +42,8 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = cookiePolicy;
+    options.Cookie.SameSite = SameSiteMode.Lax;
     options.Events.OnRedirectToLogin = context =>
     {
         context.Response.StatusCode = 401;

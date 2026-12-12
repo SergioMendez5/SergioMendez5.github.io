@@ -1,25 +1,93 @@
-name: Tests
+name: Controle en Azure-publicatie
 
 on:
-  push:
-    branches: [ main ]
   pull_request:
-    branches: [ main ]
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  test:
+  verify:
     runs-on: ubuntu-latest
-
     steps:
       - uses: actions/checkout@v4
-
-      - name: .NET 10 installeren
-        uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: dotnet test tests/PortfolioApi.Tests.csproj -c Release
+      - run: npm ci --prefix frontend
+      - run: npm run --prefix frontend build
 
-      - name: Packages herstellen
-        run: dotnet restore tests/PortfolioApi.Tests.csproj
-
-      - name: Tests uitvoeren
-        run: dotnet test tests/PortfolioApi.Tests.csproj --verbosity normal
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: azure
+    concurrency:
+      group: azure-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      ACR_NAME: ${{ vars.ACR_NAME }}
+      API_APP: ${{ vars.AZURE_API_APP }}
+      FRONTEND_APP: ${{ vars.AZURE_FRONTEND_APP }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Container-images bouwen en publiceren
+        shell: bash
+        run: |
+          set -euo pipefail
+          registry=$(az acr show --name "$ACR_NAME" --query loginServer -o tsv)
+          az acr login --name "$ACR_NAME"
+          for part in backend frontend; do
+            image="$registry/portfolio-$part:$GITHUB_SHA"
+            docker build --platform linux/amd64 --file "$part/Dockerfile" --tag "$image" .
+            docker push "$image"
+          done
+          echo "REGISTRY=$registry" >> "$GITHUB_ENV"
+      - name: Azure Container Apps bijwerken
+        shell: bash
+        run: |
+          set -euo pipefail
+          az extension add --name containerapp --upgrade --only-show-errors
+          az containerapp update --resource-group "$AZURE_RESOURCE_GROUP" --name "$API_APP" \
+            --image "$REGISTRY/portfolio-backend:$GITHUB_SHA" \
+            --set-env-vars ConnectionStrings__DefaultConnection=secretref:sql-connection ASPNETCORE_FORWARDEDHEADERS_ENABLED=true \
+            --only-show-errors --output none
+          api_host=$(az containerapp show --resource-group "$AZURE_RESOURCE_GROUP" --name "$API_APP" --query properties.configuration.ingress.fqdn -o tsv)
+          test -n "$api_host"
+          az containerapp update --resource-group "$AZURE_RESOURCE_GROUP" --name "$FRONTEND_APP" \
+            --image "$REGISTRY/portfolio-frontend:$GITHUB_SHA" \
+            --set-env-vars "API_UPSTREAM=https://$api_host" \
+            --only-show-errors --output none
+          site_host=$(az containerapp show --resource-group "$AZURE_RESOURCE_GROUP" --name "$FRONTEND_APP" --query properties.configuration.ingress.fqdn -o tsv)
+          test -n "$site_host"
+          echo "SITE_URL=https://$site_host" >> "$GITHUB_ENV"
+      - name: Live website en API controleren
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 12 --retry-all-errors --retry-delay 10 --max-time 20 "$SITE_URL/api/projects" | jq -e 'type == "array"' > /dev/null
+          curl --fail --silent --show-error --max-time 20 "$SITE_URL/projects/1" | grep '<div id="root"></div>' > /dev/null
+          headers=$(mktemp)
+          trap 'rm -f "$headers"' EXIT
+          curl --fail --silent --show-error --max-time 20 -D "$headers" "$SITE_URL/api/auth/csrf" | jq -e '.requestToken | type == "string" and length > 0' > /dev/null
+          grep -i '^set-cookie:.*secure.*httponly' "$headers" > /dev/null
+          printf '## Azure-publicatie\n\n- Website: %s\n- Commit: %s\n' "$SITE_URL" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
