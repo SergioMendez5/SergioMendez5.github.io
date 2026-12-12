@@ -71,11 +71,9 @@ jobs:
             --image "$REGISTRY/portfolio-backend:$GITHUB_SHA" \
             --set-env-vars ConnectionStrings__DefaultConnection=secretref:sql-connection ASPNETCORE_FORWARDEDHEADERS_ENABLED=true \
             --only-show-errors --output none
-          api_host=$(az containerapp show --resource-group "$AZURE_RESOURCE_GROUP" --name "$API_APP" --query properties.configuration.ingress.fqdn -o tsv)
-          test -n "$api_host"
           az containerapp update --resource-group "$AZURE_RESOURCE_GROUP" --name "$FRONTEND_APP" \
             --image "$REGISTRY/portfolio-frontend:$GITHUB_SHA" \
-            --set-env-vars "API_UPSTREAM=https://$api_host" \
+            --set-env-vars "API_UPSTREAM=http://$API_APP" \
             --only-show-errors --output none
           site_host=$(az containerapp show --resource-group "$AZURE_RESOURCE_GROUP" --name "$FRONTEND_APP" --query properties.configuration.ingress.fqdn -o tsv)
           test -n "$site_host"
@@ -84,7 +82,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --retry 12 --retry-all-errors --retry-delay 10 --max-time 20 "$SITE_URL/api/projects" | jq -e 'type == "array"' > /dev/null
+          curl --fail --silent --show-error --retry 16 --retry-all-errors --retry-delay 10 --max-time 25 "$SITE_URL/api/projects" | jq -e 'type == "array"' > /dev/null
           curl --fail --silent --show-error --max-time 20 "$SITE_URL/projects/1" | grep '<div id="root"></div>' > /dev/null
           headers=$(mktemp)
           trap 'rm -f "$headers"' EXIT

@@ -40,7 +40,7 @@ Het benoemde volume `portfolio-sql` blijft bestaan bij `docker compose down`. Le
 ## Azure voorbereiden
 
 1. Maak een resourcegroep, **Azure Container Registry** (ACR), **Azure Container Apps Environment** en **Azure SQL Database** aan. Gebruik voor ACR een registry met **RBAC Registry Permissions**. Kies een Azure SQL-netwerkopzet die verbinding vanuit de Container Apps-omgeving toestaat, bijvoorbeeld via een virtueel netwerk en private endpoint. Controleer de prijzen en stel een budgetmelding in.
-2. Maak in dezelfde Container Apps Environment twee apps aan die eerst een publieke voorbeeldimage gebruiken. Voor de **frontend** kies je externe ingress met doelpoort 80. Voor de **API** kies je interne ingress met doelpoort 8080. Zet voor beide apps **Allow insecure connections** uit, **Single revision mode** aan en gebruik voor het API-demoproject één replica. Zet voor de backend de tijdelijke voorbeeldimage zo nodig op een placeholder die op poort 8080 luistert.
+2. Schakel in de Container Apps Environment **peer-to-peer encryption** in. Maak in diezelfde omgeving twee apps aan die eerst een publieke voorbeeldimage gebruiken. Voor de **frontend** kies je externe HTTPS-ingress met doelpoort 80. Voor de **API** kies je interne ingress met doelpoort 8080. Gebruik **Single revision mode** en maximaal één replica per app. De frontend gebruikt de korte appnaam om de API te vinden. Azure versleutelt dat verkeer binnen de omgeving.
 3. Configureer beide apps voor toegang tot ACR via een managed identity met **AcrPull** op de registry. Voeg in de backend-app een secret `sql-connection` toe met de Azure SQL-connectionstring. Gebruik versleuteling en laat het servercertificaat controleren, bijvoorbeeld met `Encrypt=True;TrustServerCertificate=False`. Gebruik voor de demo een databasegebruiker die in de gekozen database migraties mag toepassen en gegevens mag lezen en schrijven. De API voert migraties bij het starten uit.
 4. Maak in GitHub onder **Settings → Environments** een environment `azure` aan. Beperk die tot de branch `main`. Stel Microsoft Entra-federatie voor die GitHub-environment in. Geef de workflowidentiteit `Microsoft.App/containerApps/read` en `Microsoft.App/containerApps/write` op elk van de twee bestaande apps. Geef op de registry **Reader** en **AcrPush**.
 5. Voeg aan de GitHub-environment de secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` en `AZURE_SUBSCRIPTION_ID` toe. Voeg de variabelen `AZURE_RESOURCE_GROUP`, `ACR_NAME`, `AZURE_API_APP` en `AZURE_FRONTEND_APP` toe met de namen van je resources. Het SQL-wachtwoord staat alleen in het Azure Container Apps-secret.
@@ -69,7 +69,7 @@ Voor de tweede run maak je eerst online een item aan. Commit en push daarna een 
 
 ```text
 Lokaal   Browser → Nginx + React → ASP.NET Core → SQL Server + benoemd volume
-Azure    Browser → HTTPS → Container App frontend → interne HTTPS-ingress
+Azure    Browser → HTTPS → Container App frontend → versleuteld intern verkeer
                            (Nginx + React)         → Container App API → Azure SQL Database
 
 GitHub Actions → backendtests en React-build → ACR → beide Container Apps

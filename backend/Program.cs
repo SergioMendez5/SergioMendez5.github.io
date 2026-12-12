@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using PortfolioApi.Data;
 using PortfolioApi.Entities;
 using PortfolioApi.Services;
@@ -80,7 +81,12 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<PortfolioDbContext>();
 
     if (db.Database.IsSqlServer())
+    {
+        // Azure SQL kan tijdelijk onbereikbaar zijn terwijl de serverless database opstart.
+        var sqlStartup = new SqlServerRetryingExecutionStrategy(db);
+        await sqlStartup.ExecuteAsync(() => db.Database.OpenConnectionAsync());
         await db.Database.MigrateAsync();
+    }
 
     var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
     foreach (var rol in new[] { "Gast", "Editor", "Admin" })
