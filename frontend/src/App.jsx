@@ -67,7 +67,7 @@ export function App() {
         <Route path="*" element={<><PageHeader title="Pagina niet gevonden" /><div className="wrap"><Link to="/projects">Naar projecten</Link></div></>} />
       </Routes>
     </main>
-    <footer><p>© 2026 Sergio Mendez</p></footer>
+    <footer><p>© 2026 Sergio Mendez · Portfolio op Azure</p></footer>
   </>;
 }
 
